@@ -22,7 +22,7 @@ HTML5 canvas roguelikes generated in one shot.
 
 ### Glimmer xhigh L1 (Grade: B)
 
-![Dungeon Zero - Glimmer xhigh L1](images/dz_glimmer_l1.png)
+![Dungeon Zero - Glimmer xhigh L1 (after pressing play)](images/dz_glimmer_l1_play.png)
 
 Runs clean. 9 rooms, 14 enemies, player moves, hp 100. Weapons, 11 upgrades,
 boss every 5th floor, synthesized SFX. Held back by weapon downgrade bug and
@@ -30,7 +30,7 @@ boss instant aggro.
 
 ### Qwen4 xhigh L1 (Grade: D)
 
-![Dungeon Zero - Qwen4 xhigh L1](images/dz_qwen4_l1.png)
+![Dungeon Zero - Qwen4 xhigh L1 (after pressing play)](images/dz_qwen4_l1_play.png)
 
 Renders fine and looks impressive (radial lighting, boss variants, 1,383 JS lines).
 But the dungeon has zero doors. linkCells writes connectivity flags onto map
