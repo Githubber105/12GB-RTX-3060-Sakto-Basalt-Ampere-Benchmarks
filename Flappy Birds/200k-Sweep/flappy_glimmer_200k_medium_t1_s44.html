@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Flappy Bird</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 20%, #1c3a55 0%, #0a1420 55%, #04080d 100%);
+    font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    width: 100%;
+    max-width: 460px;
+  }
+  .frame {
+    position: relative;
+    width: min(94vw, 420px);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.08), 0 0 32px rgba(120,200,255,.12);
+    background: #70c5ce;
+    line-height: 0;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: calc(100vh - 110px);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .hint {
+    font-size: 13px;
+    letter-spacing: .06em;
+    color: rgba(255,255,255,.72);
+    text-align: center;
+    line-height: 1.5;
+    text-shadow: 0 1px 2px rgba(0,0,0,.5);
+  }
+  .hint b { color: #ffe95a; font-weight: 700; }
+  @media (max-width: 480px) {
+    .hint { font-size: 12px; }
+    .frame { width: min(96vw, 420px); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="frame">
+    <canvas id="game" width="420" height="640" aria-label="Flappy Bird game"></canvas>
+  </div>
+  <div class="hint"><b>SPACE</b> / <b>↑</b> / CLICK / TAP to flap &nbsp;•&nbsp; Don't hit pipes or the ground!</div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = 420, H = 640;
+  const GROUND_H = 88;
+  const GROUND_Y = H - GROUND_H;
+  const PIPE_W = 68;
+  const PIPE_SPACING = 272;
+
+  // ---------- State ----------
+  let state = 'menu'; // menu | playing | gameover
+  let score = 0;
+  let best = 0;
+  try { best = parseInt(localStorage.getItem('flappyBest') || '0', 10) || 0; } catch(e) { best = 0; }
+  let elapsed = 0;
+  let shake = 0;
+  let flash = 0;
+  let deathTime = 0;
+  let scorePop = 0;
+  let groundOffset = 0;
+  let bgOffset = 0;
+  let lastTime = 0;
+  let audioCtx = null;
+
+  const bird = {
+    x: 112, y: H * 0.44, vy: 0, r: 17,
+    rot: 0, wing: 0, dead: false
+  };
+
+  let pipes = [];
+  let particles = [];
+  let clouds = [];
+  for (let i = 0; i < 7; i++) {
+    clouds.push({
+      x: Math.random() * W,
+      y: 45 + Math.random() * 190,
+      s: 0.6 + Math.random() * 0.9,
+      drift: 6 + Math.random() * 10
+    });
+  }
+
+  const GRAVITY = 1550;
+  const FLAP = -435;
+  const MAX_FALL = 760;
+
+  function saveBest() {
+    try { localStorage.setItem('flappyBest', String(best)); } catch(e) {}
+  }
+
+  function reset() {
+    bird.y = H * 0.44;
+    bird.vy = 0;
+    bird.rot = 0;
+    bird.dead = false;
+    pipes = [];
+    particles = [];
+    score = 0;
+    scorePop = 0;
+    shake = 0;
+    flash = 0;
+  }
+
+  function currentSpeed() {
+    return 168 + Math.min(82, score * 2.6);
+  }
+  function currentGap() {
+    return Math.max(128, 168 - Math.min(40, score * 1.15));
+  }
+
+  function spawnPipe() {
+    const gap = currentGap();
+    const margin = 78;
+    const minY = margin + gap / 2;
+    const maxY = GROUND_Y - margin - gap / 2;
+    const gapY = minY + Math.random() * (maxY - minY);
+    pipes.push({ x: W + 24, gapY, gap, scored: false, wobble: Math.random() * Math.PI * 2 });
+  }
+
+  function startGame() {
+    reset();
+    state = 'playing';
+    spawnPipe();
+    flap();
+  }
+
+  function flap() {
+    if (state === 'playing') {
+      bird.vy = FLAP;
+      bird.wing = 0;
+      playSound('flap');
+      burst(bird.x - 10, bird.y + 8, 4, '#ffffff', 55);
+    }
+  }
+
+  function die() {
+    if (state !== 'playing') return;
+    state = 'gameover';
+    bird.dead = true;
+    deathTime = performance.now();
+    shake = 14;
+    flash = 0.55;
+    if (score > best) { best = score; saveBest(); }
+    burst(bird.x, bird.y, 22, '#ffd93b', 210);
+    burst(bird.x, bird.y, 10, '#ffffff', 160);
+    playSound('die');
+  }
+
+  function burst(x, y, n, color, speed) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = (0.35 + Math.random() * 0.65) * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - 40,
+        life: 0.55 + Math.random() * 0.45,
+        age: 0,
+        size: 2 + Math.random() * 4.5,
+        color
+      });
+    }
+  }
+
+  // ---------- Procedural audio (Web Audio, no files) ----------
+  function ensureAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playSound(type) {
+    if (!audioCtx) return;
+    try {
+      const t = audioCtx.currentTime;
+      if (type === 'flap') {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(420, t);
+        o.frequency.exponentialRampToValueAtTime(760, t + 0.09);
+        g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + 0.12);
+      } else if (type === 'point') {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(880, t);
+        o.frequency.exponentialRampToValueAtTime(1320, t + 0.1);
+        g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + 0.15);
+      } else if (type === 'die') {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(320, t);
+        o.frequency.exponentialRampToValueAtTime(70, t + 0.35);
+        g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + 0.4);
+      }
+    } catch(e) {}
+  }
+
+  // ---------- Input ----------
+  function handleAction() {
+    ensureAudio();
+    if (state === 'menu') startGame();
+    else if (state === 'playing') flap();
+    else if (state === 'gameover') {
+      if (performance.now() - deathTime > 380) startGame();
+    }
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+      e.preventDefault();
+      if (!e.repeat) handleAction();
+    } else if (e.code === 'Enter' && state === 'gameover') {
+      handleAction();
+    }
+  });
+  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); handleAction(); });
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleAction(); }, { passive: false });
+
+  // ---------- Update ----------
+  function update(dt) {
+    elapsed += dt;
+    bird.wing += dt * 10;
+    if (scorePop > 0) scorePop = Math.max(0, scorePop - dt * 3.2);
+    if (flash > 0) flash = Math.max(0, flash - dt * 2.2);
+    if (shake > 0) shake = Math.max(0, shake - dt * 42);
+
+    // particles always update
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.age += dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 520 * dt; p.vx *= (1 - dt * 1.6);
+      if (p.age >= p.life) particles.splice(i, 1);
+    }
+
+    // clouds drift (parallax)
+    for (const c of clouds) {
+      const sp = state === 'playing' ? currentSpeed() * 0.22 + c.drift : c.drift;
+      c.x -= sp * dt;
+      if (c.x < -90) { c.x = W + 20 + Math.random() * 40; c.y = 45 + Math.random() * 190; }
+    }
+
+    if (state === 'menu') {
+      bird.y = H * 0.44 + Math.sin(elapsed * 2.4) * 9;
+      bird.rot = Math.sin(elapsed * 2.4 + 0.6) * 0.08;
+      groundOffset += 68 * dt;
+      bgOffset += 68 * 0.35 * dt;
+      return;
+    }
+
+    if (state === 'gameover') {
+      // bird falls to ground visually
+      if (!bird.dead || bird.y + bird.r < GROUND_Y) {
+        bird.vy = Math.min(MAX_FALL, bird.vy + GRAVITY * dt);
+        bird.y += bird.vy * dt;
+        bird.rot = Math.min(1.35, bird.rot + dt * 5);
+        if (bird.y + bird.r >= GROUND_Y) { bird.y = GROUND_Y - bird.r; bird.vy = 0; }
+      }
+      return;
+    }
+
+    // playing
+    const speed = currentSpeed();
+    groundOffset += speed * dt;
+    bgOffset += speed * 0.35 * dt;
+
+    bird.vy = Math.min(MAX_FALL, bird.vy + GRAVITY * dt);
+    bird.y += bird.vy * dt;
+
+    const targetRot = bird.vy < 0
+      ? -0.38 + (bird.vy / FLAP) * 0.12
+      : Math.min(1.35, 0.18 + (bird.vy / MAX_FALL) * 1.25);
+    bird.rot += (targetRot - bird.rot) * Math.min(1, dt * (bird.vy < 0 ? 14 : 9));
+
+    // spawn pipes
+    if (pipes.length === 0 || pipes[pipes.length - 1].x < W - PIPE_SPACING) spawnPipe();
+
+    for (let i = pipes.length - 1; i >= 0; i--) {
+      const p = pipes[i];
+      p.x -= speed * dt;
+      if (p.x + PIPE_W < -10) { pipes.splice(i, 1); continue; }
+
+      if (!p.scored && p.x + PIPE_W < bird.x - bird.r) {
+        p.scored = true;
+        score++;
+        scorePop = 1;
+        playSound('point');
+      }
+
+      // pipe collision (circle vs gap edges)
+      const gapTop = p.gapY - p.gap / 2;
+      const gapBottom = p.gapY + p.gap / 2;
+      if (bird.x + bird.r > p.x && bird.x - bird.r < p.x + PIPE_W) {
+        if (bird.y - bird.r * 0.85 < gapTop || bird.y + bird.r * 0.85 > gapBottom) die();
+      }
+    }
+
+    // ground & ceiling collision
+    if (bird.y + bird.r >= GROUND_Y) {
+      bird.y = GROUND_Y - bird.r;
+      die();
+    } else if (bird.y - bird.r <= 0) {
+      bird.y = bird.r;
+      die();
+    }
+  }
+
+  // ---------- Drawing ----------
+  function drawCloud(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.arc(24, -8, 26, 0, Math.PI * 2);
+    ctx.arc(52, 0, 20, 0, Math.PI * 2);
+    ctx.arc(26, 6, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(26, 14, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPipe(x, y, height, isTop) {
+    if (height <= 0) return;
+    const grad = ctx.createLinearGradient(x, 0, x + PIPE_W, 0);
+    grad.addColorStop(0, '#2f9e3a');
+    grad.addColorStop(0.22, '#7ed957');
+    grad.addColorStop(0.55, '#4cc04a');
+    grad.addColorStop(0.82, '#2e8f33');
+    grad.addColorStop(1, '#1f6e26');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, PIPE_W, height);
+
+    // shading lines
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x + 7, y, 6, height);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(x + PIPE_W - 9, y, 5, height);
+
+    // cap
+    const capH = 30, capX = x - 5, capW = PIPE_W + 10;
+    const capY = isTop ? y + height - capH : y;
+    const cg = ctx.createLinearGradient(capX, 0, capX + capW, 0);
+    cg.addColorStop(0, '#2f9e3a'); cg.addColorStop(0.3, '#8ce85e');
+    cg.addColorStop(0.6, '#52c653'); cg.addColorStop(1, '#226e28');
+    ctx.fillStyle = cg;
+    ctx.fillRect(capX, capY, capW, capH);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(capX + 8, capY, 6, capH);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(capX + capW - 8, capY, 5, capH);
+    ctx.strokeStyle = 'rgba(0,60,0,0.35)'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(capX + 0.5, capY + 0.5, capW - 1, capH - 1);
+  }
+
+  function drawBird() {
+    ctx.save();
+    ctx.translate(bird.x, bird.y);
+    ctx.rotate(bird.rot);
+
+    // tail
+    ctx.fillStyle = '#f5b82e';
+    ctx.beginPath();
+    ctx.moveTo(-15, -3); ctx.lineTo(-26, -7); ctx.lineTo(-24, 3); ctx.lineTo(-15, 4);
+    ctx.closePath(); ctx.fill();
+
+    // body
+    const bg = ctx.createRadialGradient(-4, -6, 4, 0, 0, 22);
+    bg.addColorStop(0, '#ffe95a'); bg.addColorStop(0.65, '#ffd93b'); bg.addColorStop(1, '#f2a81c');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.ellipse(0, 0, 20, 15.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    // belly
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath(); ctx.ellipse(3, 6, 12, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    // wing (animated)
+    const flapT = Math.sin(bird.wing * 1.6) * 0.45;
+    ctx.save();
+    ctx.translate(-6, 1); ctx.rotate(-0.25 + flapT);
+    ctx.fillStyle = '#f7c948';
+    ctx.beginPath(); ctx.ellipse(-4, 0, 11, 6.5, -0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8a91f';
+    ctx.beginPath(); ctx.ellipse(-6, 1.5, 6.5, 3.5, -0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // beak
+    ctx.fillStyle = '#fb8c1e';
+    ctx.beginPath(); ctx.moveTo(13, -4); ctx.lineTo(27, 0); ctx.lineTo(13, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e6780d';
+    ctx.beginPath(); ctx.moveTo(13, 1); ctx.lineTo(24, 1.5); ctx.lineTo(13, 5); ctx.closePath(); ctx.fill();
+
+    // eye
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(9, -7, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath(); ctx.arc(11, -7, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(12.2, -8.4, 1.4, 0, Math.PI * 2); ctx.fill();
+
+    // outline
+    ctx.strokeStyle = 'rgba(120,70,0,0.35)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 20, 15.5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGround() {
+    // grass
+    const g = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+    g.addColorStop(0, '#8fe05a'); g.addColorStop(0.25, '#6fbf3e'); g.addColorStop(1, '#c9a86a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, GROUND_Y, W, GROUND_H);
+
+    // grass blades / top stripe
+    ctx.fillStyle = '#5db23a';
+    ctx.fillRect(0, GROUND_Y, W, 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    for (let x = -((groundOffset % 18)); x < W; x += 18) {
+      ctx.fillRect(x, GROUND_Y + 1, 4, 5);
+    }
+    // dirt diagonal stripes scrolling
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, GROUND_Y + 14, W, GROUND_H - 14); ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    const off = groundOffset % 48;
+    for (let x = -48 - off; x < W + 48; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, H); ctx.lineTo(x + 22, GROUND_Y + 14);
+      ctx.lineTo(x + 34, GROUND_Y + 14); ctx.lineTo(x + 12, H);
+      ctx.closePath(); ctx.fill();
+    }
+    // pebbles
+    ctx.fillStyle = 'rgba(90,60,20,0.35)';
+    for (let x = -((groundOffset % 37)); x < W; x += 37) {
+      ctx.beginPath(); ctx.ellipse(x + 10, GROUND_Y + 42 + ((x * 7) % 18), 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#5ec8e8');
+    sky.addColorStop(0.55, '#8eddf0');
+    sky.addColorStop(1, '#c9f2d6');
+    ctx.fillStyle = sky;
+    ctx.fillRect(-20, -20, W + 40, H + 40);
+
+    // sun
+    const sun = ctx.createRadialGradient(330, 68, 8, 330, 68, 62);
+    sun.addColorStop(0, 'rgba(255,244,150,0.95)');
+    sun.addColorStop(0.5, 'rgba(255,224,90,0.55)');
+    sun.addColorStop(1, 'rgba(255,224,90,0)');
+    ctx.fillStyle = sun;
+    ctx.beginPath(); ctx.arc(330, 68, 62, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffeb6a';
+    ctx.beginPath(); ctx.arc(330, 68, 26, 0, Math.PI * 2); ctx.fill();
+
+    for (const c of clouds) drawCloud(c.x, c.y, c.s);
+
+    // distant hills (parallax)
+    ctx.fillStyle = 'rgba(110,190,90,0.55)';
+    for (let x = -((bgOffset % 160)); x < W + 160; x += 160) {
+      ctx.beginPath(); ctx.arc(x, GROUND_Y + 6, 74, Math.PI, 0); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(85,165,75,0.65)';
+    for (let x = -((bgOffset * 1.5 % 130)); x < W + 130; x += 130) {
+      ctx.beginPath(); ctx.arc(x + 55, GROUND_Y + 8, 52, Math.PI, 0); ctx.fill();
+    }
+  }
+
+  function drawScore() {
+    if (state === 'menu') return;
+    const scale = 1 + scorePop * 0.18;
+    ctx.save();
+    ctx.translate(W / 2, 76);
+    ctx.scale(scale, scale);
+    ctx.font = '800 52px "Trebuchet MS", Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.strokeText(String(score), 0, 0);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(String(score), 0, 0);
+    ctx.restore();
+
+    ctx.save();
+    ctx.font = '700 14px "Trebuchet MS", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.strokeText('BEST  ' + best, W / 2, 118);
+    ctx.fillText('BEST  ' + best, W / 2, 118);
+    ctx.restore();
+  }
+
+  function drawPanel(x, y, w, h, r) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = 'rgba(255,248,210,0.96)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#e8b93d'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+    ctx.stroke();
+  }
+
+  function drawMenu() {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '900 54px "Trebuchet MS", Arial, sans-serif';
+    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,70,20,0.55)';
+    ctx.strokeText('FLAPPY', W / 2, 108);
+    ctx.fillStyle = '#ffe95a';
+    ctx.fillText('FLAPPY', W / 2, 108);
+    ctx.font = '900 44px "Trebuchet MS", Arial, sans-serif';
+    ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,70,20,0.55)';
+    ctx.strokeText('BIRD', W / 2, 156);
+    ctx.fillStyle = '#8fe05a';
+    ctx.fillText('BIRD', W / 2, 156);
+    ctx.restore();
+
+    drawPanel(W / 2 - 150, 330, 300, 104, 16);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#5a3d00';
+    ctx.font = '800 20px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText('TAP, CLICK or press', W / 2, 364);
+    ctx.font = '900 24px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillStyle = '#2e8f33';
+    ctx.fillText('SPACE / ↑  to flap', W / 2, 396);
+    ctx.fillStyle = '#8a6a1a';
+    ctx.font = '700 15px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText('BEST SCORE:  ' + best, W / 2, 422);
+    ctx.restore();
+
+    // bounce hint arrow
+    const bob = Math.sin(elapsed * 4) * 5;
+    ctx.save();
+    ctx.translate(W / 2, 290 + bob);
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(-12, 0); ctx.lineTo(12, 0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function medalFor(s) {
+    if (s >= 40) return ['PLATINUM', '#d9f2ff', '#7fb8d8'];
+    if (s >= 30) return ['GOLD', '#ffe95a', '#d99a00'];
+    if (s >= 20) return ['SILVER', '#e8e8e8', '#9a9a9a'];
+    if (s >= 10) return ['BRONZE', '#e8a35a', '#a05a20'];
+    return null;
+  }
+
+  function drawGameOver() {
+    drawPanel(W / 2 - 165, 190, 330, 235, 18);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e23b2e';
+    ctx.font = '900 34px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText('GAME OVER', W / 2, 232);
+
+    const m = medalFor(score);
+    if (m) {
+      const cx = W / 2 - 82, cy = 310;
+      const g = ctx.createRadialGradient(cx - 8, cy - 10, 4, cx, cy, 30);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.4, m[1]); g.addColorStop(1, m[2]);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, cy, 27, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = m[2]; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = m[2];
+      ctx.font = '900 11px Arial, sans-serif';
+      ctx.fillText(m[0], cx, cy + 4);
+    }
+
+    ctx.fillStyle = '#7a5a00';
+    ctx.font = '700 13px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText('SCORE', W / 2 + 58, 292);
+    ctx.fillStyle = '#3a2a00';
+    ctx.font = '900 34px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText(String(score), W / 2 + 58, 322);
+
+    ctx.fillStyle = '#7a5a00';
+    ctx.font = '700 13px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText('BEST', W / 2 + 58, 352);
+    ctx.fillStyle = '#3a2a00';
+    ctx.font = '900 34px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText(String(best), W / 2 + 58, 382);
+
+    if (score >= best && score > 0) {
+      ctx.fillStyle = '#e23b2e';
+      ctx.font = '900 14px Arial, sans-serif';
+      ctx.fillText('★ NEW BEST! ★', W / 2, 276);
+    }
+
+    // restart button
+    const bx = W / 2 - 85, by = 395, bw = 170, bh = 40;
+    const bg = ctx.createLinearGradient(0, by, 0, by + bh);
+    bg.addColorStop(0, '#8ce85e'); bg.addColorStop(1, '#3fae3a');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 12); else ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '900 19px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText('PLAY AGAIN', W / 2, by + 26);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = '700 12px "Trebuchet MS", Arial, sans-serif';
+    ctx.fillText('Tap / Space to restart', W / 2, 448);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+    drawBackground();
+
+    for (const p of pipes) {
+      drawPipe(p.x, 0, p.gapY - p.gap / 2, true);
+      drawPipe(p.x, p.gapY + p.gap / 2, GROUND_Y - (p.gapY + p.gap / 2), false);
+    }
+    drawGround();
+    drawBird();
+
+    // particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    drawScore();
+    if (state === 'menu') drawMenu();
+    if (state === 'gameover') drawGameOver();
+
+    if (flash > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (flash * 0.7) + ')';
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+    }
+    ctx.restore();
+  }
+
+  // ---------- Main loop (delta-time) ----------
+  function loop(t) {
+    const dt = Math.min(0.033, lastTime ? (t - lastTime) / 1000 : 0.016);
+    lastTime = t;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

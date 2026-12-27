@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DUNGEON ZERO</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at top,#1c162e,#070510 70%);color:#eee;font-family:'Segoe UI',Trebuchet MS,sans-serif;min-height:100vh}
+  #wrap{max-width:1060px;margin:0 auto;padding:14px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  header .logo{font-family:Georgia,serif;font-size:26px;font-weight:900;letter-spacing:3px;color:#ffd166;text-shadow:0 0 18px rgba(255,209,102,.5)}
+  .pill{background:rgba(255,209,102,.12);border:1px solid #ffd166;color:#ffd166;padding:6px 12px;border-radius:20px;font-weight:700}
+  #gameContainer{position:relative;width:100%;max-width:1024px;margin:0 auto;background:#0b0914;border:3px solid #6b5a3e;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.8),0 0 30px rgba(255,209,102,.12)}
+  canvas{display:block;width:100%;height:auto;cursor:crosshair;background:#111}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,4,12,.82);backdrop-filter:blur(3px);z-index:10;text-align:center;padding:24px;overflow:auto}
+  .hidden{display:none !important}
+  h1{font-family:Georgia,serif;font-size:64px;margin:0;letter-spacing:8px;color:#ffd166;text-shadow:0 4px 0 #7c2d12,0 0 30px rgba(255,159,28,.7);animation:pulse 2.4s infinite}
+  h2{font-family:Georgia,serif;font-size:36px;letter-spacing:3px;color:#ffd166;margin:0 0 8px}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+  .tag{color:#c77dff;font-weight:700;letter-spacing:2px;margin:6px 0 18px}
+  .desc{max-width:560px;color:#d8d0e8;line-height:1.6}
+  button{font-family:Georgia,serif;font-size:20px;font-weight:900;letter-spacing:2px;color:#231303;background:linear-gradient(180deg,#ffe08a,#ff9f1c);border:2px solid #ffd166;border-radius:12px;padding:14px 30px;cursor:pointer;box-shadow:0 6px 0 #8c4a12,0 10px 25px rgba(255,159,28,.4);transition:.15s}
+  button:hover{transform:translateY(-3px) scale(1.03);filter:brightness(1.1)}
+  button:active{transform:translateY(3px)}
+  .controls{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:22px;max-width:700px}
+  .controls div{background:rgba(255,255,255,.06);border:1px solid rgba(255,209,102,.35);border-radius:10px;padding:10px 14px;font-size:14px}
+  .controls b{color:#ffd166}
+  #upgradeCards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:20px}
+  .card{width:230px;padding:20px 16px;background:linear-gradient(160deg,#2b2440,#14111f);border:2px solid #ffd166;border-radius:14px;cursor:pointer;transition:.18s}
+  .card:hover{transform:translateY(-6px) scale(1.03);border-color:#fff;box-shadow:0 14px 30px rgba(0,0,0,.7),0 0 20px rgba(255,209,102,.35)}
+  .card .icon{font-size:46px}
+  .card h3{color:#ffd166;margin:10px 0 6px;font-family:Georgia,serif}
+  .card p{color:#cfc6de;font-size:14px;line-height:1.5;min-height:54px}
+  .card .key{margin-top:10px;font-size:12px;color:#8b84a8;letter-spacing:2px}
+  #deathStats{font-size:18px;line-height:1.9;background:rgba(255,255,255,.06);border:1px solid rgba(255,71,87,.5);border-radius:12px;padding:12px 22px;margin:18px 0}
+  .help{margin-top:12px;text-align:center;color:#9a92ad;font-size:14px}
+  .help b{color:#ffd166}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <div class="logo">⚔ DUNGEON ZERO</div>
+    <div class="pill">BEST FLOOR: <span id="bestFloorTop">0</span></div>
+  </header>
+
+  <div id="gameContainer">
+    <canvas id="game" width="1024" height="640"></canvas>
+
+    <div id="titleScreen" class="overlay">
+      <h1>DUNGEON ZERO</h1>
+      <div class="tag">TOP-DOWN ROGUELIKE • ENDLESS DESCENT</div>
+      <p class="desc">Delve into procedurally generated dungeons. Slay monsters, loot treasure, survive traps, and defeat the boss every 5 floors. Level up, forge random weapons, and push deeper than anyone before you.</p>
+      <div class="pill" style="margin:14px 0">BEST FLOOR: <span id="bestFloorTitle">0</span></div>
+      <button id="startBtn">ENTER THE DUNGEON</button>
+      <div class="controls">
+        <div><b>WASD</b> Move</div><div><b>MOUSE</b> Aim</div><div><b>CLICK / HOLD</b> Attack</div><div><b>SPACE / RIGHT-CLICK</b> Dash</div><div><b>1 / 2 / 3</b> Level-Up Choice</div>
+      </div>
+    </div>
+
+    <div id="levelUpScreen" class="overlay hidden">
+      <h2 id="levelUpTitle">LEVEL UP!</h2>
+      <p class="desc">Choose an upgrade. Every run is different.</p>
+      <div id="upgradeCards"></div>
+    </div>
+
+    <div id="deathScreen" class="overlay hidden">
+      <h2 style="color:#ff4757;font-size:52px">YOU DIED</h2>
+      <p class="desc">The dungeon claims another hero... but legends are forged in the next run.</p>
+      <div id="deathStats"></div>
+      <button id="restartBtn">RUN AGAIN</button>
+      <p style="color:#9a92ad">Press <b>R</b> to restart</p>
+    </div>
+  </div>
+
+  <div class="help"><b>WASD</b> move &nbsp;•&nbsp; <b>Mouse</b> aim &nbsp;•&nbsp; <b>Click</b> attack &nbsp;•&nbsp; <b>SPACE</b> dash &nbsp;•&nbsp; Find the glowing portal to descend. Boss floors every 5th floor!</div>
+</div>
+
+<script>
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+const TILE=32, MAP_W=56, MAP_H=42;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>Math.random()*(b-a)+a;
+const randInt=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const choice=a=>a[Math.floor(Math.random()*a.length)];
+const angleDiff=(a,b)=>{let d=a-b; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2; return Math.abs(d);};
+const hash2=(x,y)=>{let h=(x*374761393+y*668265263)^ (x*1274126177); h=(h^(h>>13))*1103515245; return ((h>>>0)%1000)/1000;};
+
+/* AUDIO */
+let audioCtx=null;
+function initAudio(){ if(!audioCtx){ try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(audioCtx&&audioCtx.state==='suspended') audioCtx.resume(); }
+function tone(f,d=0.1,type='sine',vol=0.15,slide=null,delay=0){ if(!audioCtx)return; const t0=audioCtx.currentTime+delay, o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.type=type; o.frequency.setValueAtTime(f,t0); if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t0+d); g.gain.setValueAtTime(vol,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+d); o.connect(g); g.connect(audioCtx.destination); o.start(t0); o.stop(t0+d+0.02); }
+function playSound(n){ if(!audioCtx)return; switch(n){
+  case 'shoot': tone(720,0.08,'square',0.07,200); break;
+  case 'melee': tone(260,0.12,'sawtooth',0.11,80); break;
+  case 'hit': tone(120,0.08,'square',0.14,55); break;
+  case 'die': tone(420,0.2,'sawtooth',0.11,70); break;
+  case 'pickup': tone(880,0.07,'sine',0.12); tone(1320,0.09,'sine',0.12,null,0.07); break;
+  case 'hurt': tone(150,0.15,'sawtooth',0.17,70); break;
+  case 'levelup': [440,550,660,880].forEach((f,i)=>tone(f,0.14,'sine',0.14,null,i*0.09)); break;
+  case 'chest': [523,659,784,1046].forEach((f,i)=>tone(f,0.12,'triangle',0.14,null,i*0.08)); break;
+  case 'dash': tone(300,0.15,'sine',0.1,900); break;
+  case 'portal': tone(200,0.45,'sine',0.15,850); tone(400,0.4,'sine',0.1,1200,0.1); break;
+  case 'trap': tone(1000,0.06,'square',0.12,280); break;
+  case 'roar': tone(85,0.5,'sawtooth',0.2,45); break;
+  case 'boss': tone(120,0.4,'sawtooth',0.18,60); break;
+}}
+
+/* DATA */
+const weapons=[
+ {id:'rusty',name:'Rusty Sword',icon:'🗡️',type:'melee',dmg:14,rate:2.0,range:58,arc:1.15,color:'#d0d0d0',knock:140,tier:1},
+ {id:'dagger',name:'Dagger',icon:'🔪',type:'melee',dmg:9,rate:3.6,range:48,arc:0.9,color:'#a8dadc',knock:80,tier:1},
+ {id:'bow',name:'Wooden Bow',icon:'🏹',type:'ranged',dmg:13,rate:2.2,projSpeed:520,pierce:0,color:'#90ee90',knock:90,tier:1},
+ {id:'wand',name:'Magic Wand',icon:'🪄',type:'ranged',dmg:12,rate:3.2,projSpeed:470,pierce:1,color:'#c77dff',knock:70,tier:2},
+ {id:'axe',name:'Battle Axe',icon:'🪓',type:'melee',dmg:27,rate:1.35,range:62,arc:1.45,color:'#ff9f1c',knock:230,tier:2},
+ {id:'flame',name:'Flame Sword',icon:'🔥',type:'melee',dmg:21,rate:2.4,range:60,arc:1.2,color:'#ff6b35',knock:130,tier:3},
+ {id:'crossbow',name:'Crossbow',icon:'🎯',type:'ranged',dmg:23,rate:1.7,projSpeed:680,pierce:1,color:'#ffd166',knock:120,tier:3},
+ {id:'void',name:'Void Dagger',icon:'🌀',type:'melee',dmg:16,rate:4.4,range:52,arc:0.85,color:'#7b2cbf',knock:90,tier:3},
+ {id:'hammer',name:'Warhammer',icon:'🔨',type:'melee',dmg:38,rate:1.05,range:68,arc:1.5,color:'#adb5bd',knock:330,tier:4},
+ {id:'blunder',name:'Blunderbuss',icon:'💥',type:'ranged',dmg:30,rate:1.15,projSpeed:720,pierce:2,color:'#ffb703',knock:180,tier:4},
+ {id:'excal',name:'Excalibur',icon:'⚔️',type:'melee',dmg:33,rate:2.7,range:66,arc:1.3,color:'#f0e6ff',knock:200,tier:5},
+];
+const enemyTemplates={
+ slime:{name:'Slime',hp:32,dmg:8,speed:88,r:14,xp:8,color:'#7CFC00',aggro:320},
+ goblin:{name:'Goblin',hp:24,dmg:11,speed:145,r:12,xp:11,color:'#a3c14a',aggro:360},
+ skeleton:{name:'Skeleton',hp:48,dmg:13,speed:108,r:13,xp:15,color:'#e8e8e8',aggro:360},
+ bat:{name:'Cave Bat',hp:18,dmg:8,speed:195,r:10,xp:10,color:'#b39ddb',aggro:400},
+ cultist:{name:'Cultist',hp:38,dmg:11,speed:96,r:13,xp:19,color:'#9c6bc8',aggro:420,ranged:true},
+ brute:{name:'Ogre Brute',hp:95,dmg:19,speed:78,r:19,xp:26,color:'#c17a4f',aggro:340},
+ boss:{name:'MALGORATH',hp:520,dmg:24,speed:98,r:30,xp:180,color:'#ff3b30',aggro:9999,isBoss:true},
+};
+
+/* STATE */
+let bestFloor=parseInt(localStorage.getItem('dungeonZeroBestFloor')||'0',10); if(isNaN(bestFloor)) bestFloor=0;
+let gameState='title', currentFloor=1, pendingFloor=1, transitionTimer=0, time=0, last=0;
+let player=null, grid=[], rooms=[], enemies=[], projectiles=[], enemyProjectiles=[], particles=[], floaters=[], slashes=[], pickups=[], gems=[], chests=[], traps=[], portal=null;
+let exploredTiles=new Set(), cam={x:0,y:0}, mouse={x:512,y:320,down:false}, keys={};
+let shakeTime=0, shakeMag=0, hurtFlash=0, bannerTimer=0, pendingLevelUps=0, currentChoices=[];
+let mouseWorldX=512, mouseWorldY=320;
+
+function createPlayer(){ return {x:100,y:100,r:14,hp:100,maxHp:100,speed:215,damageMult:1,attackSpeedMult:1,speedMult:1,critChance:0.10,critMult:2,lifesteal:0,armor:0,regen:0,magnetRadius:70,knockMult:1,xp:0,level:1,xpNext:24,gold:0,kills:0,weapon:weapons[0],attackCooldown:0,dashCooldown:0,dashTime:0,dashDirX:1,dashDirY:0,aim:0}; }
+function calcXpNext(l){ return Math.floor(24*Math.pow(l,1.35)); }
+function updateBestDisplays(){ document.getElementById('bestFloorTop').textContent=bestFloor; document.getElementById('bestFloorTitle').textContent=bestFloor; }
+function saveBest(){ if(currentFloor>bestFloor){ bestFloor=currentFloor; localStorage.setItem('dungeonZeroBestFloor',String(bestFloor)); updateBestDisplays(); } }
+function shake(m){ shakeMag=Math.max(shakeMag,m); shakeTime=0.25; }
+function addFloater(x,y,text,color){ floaters.push({x,y,text,color,life:1.1}); }
+function spawnParticles(x,y,color,count,speed,life,size){ for(let i=0;i<count;i++){ const a=Math.random()*Math.PI*2, s=rand(speed*0.3,speed); particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(life*0.5,life),maxLife:life,color,size:rand(size*0.6,size*1.4)}); } }
+
+/* WORLD GEN */
+function isSolidTile(tx,ty){ if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) return true; return grid[ty][tx]===1; }
+function collides(x,y,r){ const x0=Math.floor((x-r)/TILE),x1=Math.floor((x+r)/TILE),y0=Math.floor((y-r)/TILE),y1=Math.floor((y+r)/TILE); for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++){ if(isSolidTile(tx,ty)){ const cx=clamp(x,tx*TILE,tx*TILE+TILE), cy=clamp(y,ty*TILE,ty*TILE+TILE); if((x-cx)*(x-cx)+(y-cy)*(y-cy) < r*r) return true; } } return false; }
+function moveEntity(e,dx,dy){ if(dx!==0){ const nx=e.x+dx; if(!collides(nx,e.y,e.r)) e.x=nx; } if(dy!==0){ const ny=e.y+dy; if(!collides(e.x,ny,e.r)) e.y=ny; } }
+function carvePath(points,roomSet){
+  let prev=null, prevWasRoom=null;
+  for(const p of points){
+    const wasRoom=roomSet.has(p.x+','+p.y);
+    if(wasRoom && prevWasRoom===false && prev){ grid[prev.y][prev.x]=2; }
+    else if(!wasRoom && prevWasRoom===true){ grid[p.y][p.x]=2; }
+    else if(grid[p.y][p.x]!==2){ grid[p.y][p.x]=0; }
+    prev=p; prevWasRoom=wasRoom;
+  }
+}
+function connectRooms(a,b,roomSet){
+  const pts=[];
+  for(let x=a.cx;x!==b.cx;x+=Math.sign(b.cx-a.cx)) pts.push({x,y:a.cy});
+  pts.push({x:b.cx,y:a.cy});
+  for(let y=a.cy+Math.sign(b.cy-a.cy); y!==b.cy+Math.sign(b.cy-a.cy); y+=Math.sign(b.cy-a.cy)) pts.push({x:b.cx,y});
+  // fix vertical loop simple:
+  // rebuild cleanly to avoid dup issues
+  const clean=[]; for(let x=a.cx;x!==b.cx;x+=Math.sign(b.cx-a.cx)) clean.push({x,y:a.cy}); clean.push({x:b.cx,y:a.cy});
+  for(let y=a.cy;y!==b.cy;y+=Math.sign(b.cy-a.cy)){ if(y!==a.cy) clean.push({x:b.cx,y}); }
+  clean.push({x:b.cx,y:b.cy});
+  carvePath(clean,roomSet);
+}
+function pickEnemyKind(f){
+  let pool=[['slime',3],['goblin',3]];
+  if(f>=2) pool.push(['skeleton',3],['bat',2]);
+  if(f>=3) pool.push(['cultist',2]);
+  if(f>=4) pool.push(['brute',2]);
+  if(f>=5) pool.push(['brute',3],['cultist',3]);
+  let total=pool.reduce((s,p)=>s+p[1],0), r=Math.random()*total;
+  for(const [k,w] of pool){ r-=w; if(r<=0) return k; } return 'slime';
+}
+function spawnEnemy(kind,x,y,f=currentFloor){
+  const t=enemyTemplates[kind]; let hp=t.hp, dmg=t.dmg;
+  if(kind==='boss'){ hp=480+f*70; dmg=24+f; } else { hp=Math.round(t.hp*(1+(f-1)*0.22)); dmg=Math.round(t.dmg+(f-1)*1.2); }
+  return {kind,name:t.name,x,y,r:t.r,hp,maxHp:hp,dmg,speed:t.speed*(kind==='boss'?1:rand(0.95,1.05)),xp:t.xp,color:t.color,aggro:t.aggro,ranged:!!t.ranged,isBoss:!!t.isBoss,alerted:false,attackCooldown:rand(0.3,0.8),flash:0,kx:0,ky:0,phase:Math.random()*6.28,wanderTimer:0,wanderAngle:Math.random()*6.28,radialTimer:3+Math.random()*1.5,spawnTimer:6+Math.random()*2,chargeTimer:3+Math.random(),chargeTime:0,chargeDirX:1,chargeDirY:0,dead:false};
+}
+function generateFloor(fl){
+  currentFloor=fl; enemies=[]; projectiles=[]; enemyProjectiles=[]; particles=[]; floaters=[]; slashes=[]; pickups=[]; gems=[]; chests=[]; traps=[]; exploredTiles=new Set();
+  grid=[]; for(let y=0;y<MAP_H;y++){ grid.push(new Array(MAP_W).fill(1)); }
+  rooms=[]; const roomSet=new Set(); const desired=randInt(8,10); let attempts=0;
+  while(rooms.length<desired && attempts<400){
+    attempts++; const w=randInt(5,9), h=randInt(4,7), x=randInt(1,MAP_W-w-1), y=randInt(1,MAP_H-h-1), pad=attempts<200?1:0;
+    let ok=true; for(const r of rooms){ if(!(x+w+pad<=r.x || r.x+r.w+pad<=x || y+h+pad<=r.y || r.y+r.h+pad<=y)){ ok=false; break; } }
+    if(!ok) continue;
+    const room={x,y,w,h,cx:x+Math.floor(w/2),cy:y+Math.floor(h/2)};
+    rooms.push(room);
+    for(let ty=y;ty<y+h;ty++) for(let tx=x;tx<x+w;tx++){ grid[ty][tx]=0; roomSet.add(tx+','+ty); }
+  }
+  for(let i=1;i<rooms.length;i++) connectRooms(rooms[i-1],rooms[i],roomSet);
+  for(let k=0;k<2 && rooms.length>2;k++){ const a=choice(rooms), b=choice(rooms); if(a!==b) connectRooms(a,b,roomSet); }
+  const startRoom=rooms[0]; let exitRoom=rooms[rooms.length-1], maxD=-1;
+  for(const r of rooms){ const d=(r.cx-startRoom.cx)**2+(r.cy-startRoom.cy)**2; if(d>maxD){ maxD=d; exitRoom=r; } }
+  portal={x:exitRoom.cx*TILE+TILE/2,y:exitRoom.cy*TILE+TILE/2,tx:exitRoom.cx,ty:exitRoom.cy};
+  player.x=startRoom.cx*TILE+TILE/2; player.y=startRoom.cy*TILE+TILE/2;
+  const isBossFloor=fl%5===0;
+  // chests
+  const shuffled=[...rooms].sort(()=>Math.random()-0.5).filter(r=>r!==startRoom);
+  const chestCount=fl>2?2:1;
+  for(let i=0;i<Math.min(chestCount,shuffled.length);i++){ const r=shuffled[i]; const tx=r.x+randInt(1,Math.max(1,r.w-2)), ty=r.y+randInt(1,Math.max(1,r.h-2)); chests.push({x:tx*TILE+TILE/2,y:ty*TILE+TILE/2,opened:false}); }
+  for(let i=0;i<randInt(3,5);i++){ const r=choice(rooms.filter(x=>x!==startRoom))||startRoom; pickups.push({type:'health',x:(r.x+randInt(1,Math.max(1,r.w-2)))*TILE+TILE/2,y:(r.y+randInt(1,Math.max(1,r.h-2)))*TILE+TILE/2,amount:25}); }
+  const trapChance=Math.min(0.06,0.032+fl*0.0025);
+  for(let ty=1;ty<MAP_H-1;ty++) for(let tx=1;tx<MAP_W-1;tx++){
+    if(grid[ty][tx]!==0) continue;
+    if(tx>=startRoom.x && tx<startRoom.x+startRoom.w && ty>=startRoom.y && ty<startRoom.y+startRoom.h) continue;
+    if(Math.abs(tx-portal.tx)<2 && Math.abs(ty-portal.ty)<2) continue;
+    if(Math.random()<trapChance) traps.push({x:tx*TILE+TILE/2,y:ty*TILE+TILE/2,cooldown:0,anim:0});
+  }
+  for(const r of rooms){
+    if(r===startRoom) continue;
+    if(isBossFloor && r===exitRoom) continue;
+    const count=Math.min(4, randInt(1,2)+(fl>=3?1:0)+(fl>=6?1:0));
+    for(let i=0;i<count;i++){ const tx=r.x+randInt(1,Math.max(1,r.w-2)), ty=r.y+randInt(1,Math.max(1,r.h-2)); enemies.push(spawnEnemy(pickEnemyKind(fl), tx*TILE+TILE/2, ty*TILE+TILE/2, fl)); }
+  }
+  if(isBossFloor){ const b=spawnEnemy('boss',portal.x+40,portal.y,fl); enemies.push(b); }
+  bannerTimer=3; saveBest();
+}
+
+/* RUN / LEVEL UP */
+function startRun(){ initAudio(); player=createPlayer(); pendingLevelUps=0; document.getElementById('titleScreen').classList.add('hidden'); document.getElementById('deathScreen').classList.add('hidden'); document.getElementById('levelUpScreen').classList.add('hidden'); gameState='playing'; generateFloor(1); }
+function randomWeaponUpgrade(){ let c=weapons.filter(w=>w.id!==player.weapon.id && w.tier>=player.weapon.tier); if(!c.length) c=weapons.filter(w=>w.id!==player.weapon.id); return choice(c); }
+function weaponDesc(w){ return w.type==='melee' ? `${w.dmg} DMG • ${w.rate}/s • Range ${w.range}` : `${w.dmg} DMG • ${w.rate}/s • Projectile`; }
+function generateUpgrades(){
+  const statPool=[
+    {icon:'⚔️',title:'Sharpen Blade',desc:'+25% weapon damage',apply:()=>player.damageMult*=1.25},
+    {icon:'💨',title:'Rapid Hands',desc:'+18% attack speed',apply:()=>player.attackSpeedMult*=1.18},
+    {icon:'👢',title:'Swift Boots',desc:'+12% movement speed',apply:()=>player.speedMult*=1.12},
+    {icon:'❤️',title:'Vitality',desc:'+25 Max HP and heal 25',apply:()=>{player.maxHp+=25; player.hp=Math.min(player.maxHp,player.hp+25);}},
+    {icon:'🎯',title:'Crit Focus',desc:'+10% critical chance',apply:()=>player.critChance+=0.10},
+    {icon:'🧛',title:'Vampiric Edge',desc:'+4% lifesteal',apply:()=>player.lifesteal+=0.04},
+    {icon:'🛡️',title:'Armor Plating',desc:'+1 armor — reduces damage taken',apply:()=>player.armor+=1},
+    {icon:'🧲',title:'XP Magnet',desc:'+40 pickup radius',apply:()=>player.magnetRadius+=40},
+    {icon:'✨',title:'Regeneration',desc:'+0.6 HP per second',apply:()=>player.regen+=0.6},
+    {icon:'💪',title:'Heavy Blows',desc:'+10% damage, +50% knockback',apply:()=>{player.damageMult*=1.10; player.knockMult+=0.5;}},
+    {icon:'🍀',title:'Lucky Charm',desc:'+0.5 critical damage multiplier',apply:()=>player.critMult+=0.5},
+    {icon:'🔥',title:'Adrenaline',desc:'+12% attack speed, +8% move speed',apply:()=>{player.attackSpeedMult*=1.12; player.speedMult*=1.08;}},
+  ].sort(()=>Math.random()-0.5);
+  const choices=[];
+  if(Math.random()<0.55){ const w=randomWeaponUpgrade(); choices.push({icon:w.icon,title:'NEW WEAPON: '+w.name,desc:weaponDesc(w),apply:()=>{player.weapon=w; addFloater(player.x,player.y-30,w.name+'!', '#ffd166');}}); }
+  while(choices.length<3 && statPool.length) choices.push(statPool.pop());
+  return choices.sort(()=>Math.random()-0.5);
+}
+function renderLevelUpCards(){
+  document.getElementById('levelUpTitle').textContent=`LEVEL UP! — LEVEL ${player.level}`;
+  const wrap=document.getElementById('upgradeCards'); wrap.innerHTML='';
+  currentChoices.forEach((c,i)=>{ const d=document.createElement('div'); d.className='card'; d.innerHTML=`<div class="icon">${c.icon}</div><h3>${c.title}</h3><p>${c.desc}</p><div class="key">PRESS ${i+1} / CLICK</div>`; d.addEventListener('click',()=>chooseUpgrade(i)); wrap.appendChild(d); });
+}
+function openLevelUp(){ gameState='levelup'; currentChoices=generateUpgrades(); renderLevelUpCards(); document.getElementById('levelUpScreen').classList.remove('hidden'); playSound('levelup'); }
+function chooseUpgrade(i){ if(gameState!=='levelup') return; const c=currentChoices[i]; if(!c) return; c.apply(); playSound('levelup'); pendingLevelUps=Math.max(0,pendingLevelUps-1); if(pendingLevelUps>0){ currentChoices=generateUpgrades(); renderLevelUpCards(); } else { document.getElementById('levelUpScreen').classList.add('hidden'); gameState='playing'; } }
+function gainXP(amount){ let leveled=false; player.xp+=amount; while(player.xp>=player.xpNext){ player.xp-=player.xpNext; player.level++; player.xpNext=calcXpNext(player.level); pendingLevelUps++; leveled=true; } if(leveled && gameState==='playing') openLevelUp(); }
+
+/* COMBAT */
+function damagePlayer(amount,fx,fy){ if(gameState!=='playing'||player.dashTime>0) return; const dmg=Math.max(1,Math.round(amount-player.armor)); player.hp-=dmg; hurtFlash=0.25; shake(6); playSound('hurt'); addFloater(player.x,player.y-26,'-'+dmg,'#ff6b6b'); spawnParticles(player.x,player.y,'#ff4757',6,120,0.35,3); if(fx!==undefined){ const a=Math.atan2(player.y-fy,player.x-fx); moveEntity(player,Math.cos(a)*5,Math.sin(a)*5); } if(player.hp<=0){ player.hp=0; die(); } }
+function die(){ gameState='dead'; spawnParticles(player.x,player.y,'#ff4757',40,220,0.8,4); playSound('die'); saveBest(); document.getElementById('deathStats').innerHTML=`Floor reached: <b>${currentFloor}</b> &nbsp;•&nbsp; Best: <b>${bestFloor}</b><br>Level: <b>${player.level}</b> &nbsp;•&nbsp; Kills: <b>${player.kills}</b> &nbsp;•&nbsp; Gold: <b>${player.gold}</b>`; document.getElementById('deathScreen').classList.remove('hidden'); }
+function damageEnemy(e,amount,angle){ if(e.dead) return; e.hp-=amount; e.flash=0.12; e.alerted=true; e.kx+=Math.cos(angle)*180*player.knockMult; e.ky+=Math.sin(angle)*180*player.knockMult; addFloater(e.x,e.y-e.r-8,Math.round(amount)+'', '#ffeaa7'); spawnParticles(e.x,e.y,e.color,5,130,0.35,3); if(e.hp<=0) killEnemy(e); else playSound('hit'); }
+function killEnemy(e){ if(e.dead) return; e.dead=true; player.kills++; spawnParticles(e.x,e.y,e.color,e.isBoss?50:16,e.isBoss?280:180,0.6,4); playSound('die'); if(e.isBoss){ shake(14); addFloater(e.x,e.y-50,'BOSS DOWN!','#ffd166'); playSound('boss'); for(let i=0;i<3;i++) pickups.push({type:'health',x:e.x+rand(-50,50),y:e.y+rand(-50,50),amount:30}); chests.push({x:e.x+60,y:e.y,opened:false}); } const num=Math.max(1,Math.min(3,Math.ceil(e.xp/12))); for(let i=0;i<num;i++) gems.push({x:e.x+rand(-14,14),y:e.y+rand(-14,14),vx:rand(-90,90),vy:rand(-90,90),value:Math.ceil(e.xp/num)}); if(Math.random()<0.45) pickups.push({type:'gold',x:e.x+rand(-10,10),y:e.y+rand(-10,10),amount:randInt(3,9)}); if(Math.random()<0.18) pickups.push({type:'health',x:e.x+rand(-10,10),y:e.y+rand(-10,10),amount:25}); }
+function tryDash(){ if(gameState!=='playing'||player.dashCooldown>0||player.dashTime>0) return; let mx=0,my=0; if(keys['w']||keys['arrowup'])my-=1; if(keys['s']||keys['arrowdown'])my+=1; if(keys['a']||keys['arrowleft'])mx-=1; if(keys['d']||keys['arrowright'])mx+=1; if(mx||my){ const l=Math.hypot(mx,my); player.dashDirX=mx/l; player.dashDirY=my/l; } else { player.dashDirX=Math.cos(player.aim); player.dashDirY=Math.sin(player.aim); } player.dashTime=0.16; player.dashCooldown=1.1; playSound('dash'); spawnParticles(player.x,player.y,'#a8dadc',10,120,0.3,3); }
+function doAttack(){ const w=player.weapon; player.attackCooldown=1/(w.rate*player.attackSpeedMult); if(w.type==='melee'){ slashes.push({x:player.x,y:player.y,angle:player.aim,range:w.range,arc:w.arc,life:0.18,maxLife:0.18,color:w.color}); playSound('melee'); for(const e of enemies){ if(e.dead) continue; const d=Math.hypot(e.x-player.x,e.y-player.y); if(d<=w.range+e.r && angleDiff(player.aim,Math.atan2(e.y-player.y,e.x-player.x))<=w.arc/2){ let dmg=w.dmg*player.damageMult, crit=Math.random()<player.critChance; if(crit) dmg*=player.critMult; damageEnemy(e,dmg,player.aim); if(crit) addFloater(e.x,e.y-e.r-18,'CRIT!','#ff9f1c'); if(player.lifesteal>0) player.hp=Math.min(player.maxHp,player.hp+dmg*player.lifesteal); } } } else { const crit=Math.random()<player.critChance; let dmg=w.dmg*player.damageMult; if(crit) dmg*=player.critMult; projectiles.push({x:player.x+Math.cos(player.aim)*18,y:player.y+Math.sin(player.aim)*18,vx:Math.cos(player.aim)*w.projSpeed,vy:Math.sin(player.aim)*w.projSpeed,dmg,crit,pierce:w.pierce,life:1.2,r:5,color:w.color}); playSound('shoot'); spawnParticles(player.x+Math.cos(player.aim)*18,player.y+Math.sin(player.aim)*18,w.color,3,80,0.2,3); } }
+function enemyShoot(e){ const a=Math.atan2(player.y-e.y,player.x-e.x); enemyProjectiles.push({x:e.x,y:e.y,vx:Math.cos(a)*300,vy:Math.sin(a)*300,dmg:e.dmg,r:6,color:'#c77dff',life:2}); playSound('shoot'); }
+function bossRadial(e){ for(let i=0;i<14;i++){ const a=i/14*Math.PI*2+time; enemyProjectiles.push({x:e.x,y:e.y,vx:Math.cos(a)*230,vy:Math.sin(a)*230,dmg:Math.round(e.dmg*0.6),r:6,color:'#ff3b30',life:2.5}); } playSound('roar'); shake(4); }
+
+/* UPDATE */
+function updateCamera(){ cam.x=clamp(player.x-canvas.width/2,0,Math.max(0,MAP_W*TILE-canvas.width)); cam.y=clamp(player.y-canvas.height/2,0,Math.max(0,MAP_H*TILE-canvas.height)); }
+function update(dt){
+  updateCamera();
+  if(player.attackCooldown>0)player.attackCooldown-=dt; if(player.dashCooldown>0)player.dashCooldown-=dt; if(player.dashTime>0)player.dashTime-=dt;
+  if(hurtFlash>0)hurtFlash-=dt; if(shakeTime>0)shakeTime-=dt; if(bannerTimer>0)bannerTimer-=dt;
+  mouseWorldX=cam.x+mouse.x; mouseWorldY=cam.y+mouse.y; player.aim=Math.atan2(mouseWorldY-player.y,mouseWorldX-player.x);
+  let mx=0,my=0; if(keys['w']||keys['arrowup'])my-=1; if(keys['s']||keys['arrowdown'])my+=1; if(keys['a']||keys['arrowleft'])mx-=1; if(keys['d']||keys['arrowright'])mx+=1;
+  if(player.dashTime>0){ moveEntity(player,player.dashDirX*720*dt,player.dashDirY*720*dt); if(Math.random()<0.6) particles.push({x:player.x,y:player.y,vx:0,vy:0,life:0.25,maxLife:0.25,color:'#a8dadc',size:4}); }
+  else if(mx||my){ const l=Math.hypot(mx,my), sp=player.speed*player.speedMult; moveEntity(player,mx/l*sp*dt,my/l*sp*dt); }
+  if(player.regen>0) player.hp=Math.min(player.maxHp,player.hp+player.regen*dt);
+  if(mouse.down && player.attackCooldown<=0) doAttack();
+  updateEnemies(dt); if(gameState!=='playing') return;
+  updateProjectiles(dt); if(gameState!=='playing') return;
+  updatePickups(dt); if(gameState!=='playing') return;
+  checkInteractions(dt); if(gameState!=='playing') return;
+  updateEffects(dt);
+  const px=Math.floor(player.x/TILE), py=Math.floor(player.y/TILE);
+  for(let ty=py-4;ty<=py+4;ty++) for(let tx=px-4;tx<=px+4;tx++) if(tx>=0&&ty>=0&&tx<MAP_W&&ty<MAP_H&&grid[ty][tx]!==1) exploredTiles.add(tx+','+ty);
+  enemies=enemies.filter(e=>!e.dead);
+}
+function updateEnemies(dt){
+  for(let i=0;i<enemies.length;i++){
+    const e=enemies[i]; if(e.dead) continue;
+    if(e.attackCooldown>0)e.attackCooldown-=dt; if(e.flash>0)e.flash-=dt;
+    const dx=player.x-e.x, dy=player.y-e.y, d=Math.hypot(dx,dy)||1;
+    if(!e.alerted && d<e.aggro){ e.alerted=true; if(e.isBoss){ playSound('roar'); shake(8); addFloater(e.x,e.y-44,e.name+' AWAKENS!','#ff4757'); } }
+    if(Math.abs(e.kx)>1||Math.abs(e.ky)>1){ moveEntity(e,e.kx*dt,e.ky*dt); e.kx*=Math.exp(-6*dt); e.ky*=Math.exp(-6*dt); }
+    if(e.alerted){
+      if(e.ranged){
+        if(e.attackCooldown<=0 && d<420){ enemyShoot(e); e.attackCooldown=2.2; }
+        if(d>280) moveEntity(e,dx/d*e.speed*dt,dy/d*e.speed*dt);
+        else if(d<180) moveEntity(e,-dx/d*e.speed*dt,-dy/d*e.speed*dt);
+        else { const dir=Math.sin(time*1.5+e.phase)>0?1:-1; moveEntity(e,-dy/d*e.speed*0.6*dir*dt,dx/d*e.speed*0.6*dir*dt); }
+      } else if(e.isBoss){
+        e.radialTimer-=dt; if(e.radialTimer<=0){ e.radialTimer=4; bossRadial(e); }
+        e.spawnTimer-=dt; if(e.spawnTimer<=0){ e.spawnTimer=8; if(enemies.filter(m=>!m.isBoss&&!m.dead).length<6){ for(let k=0;k<2;k++){ const a=Math.random()*Math.PI*2, m=spawnEnemy(Math.random()<0.5?'slime':'goblin',e.x+Math.cos(a)*55,e.y+Math.sin(a)*55,currentFloor); m.alerted=true; enemies.push(m); } } }
+        e.chargeTimer-=dt;
+        if(e.chargeTime>0){ e.chargeTime-=dt; moveEntity(e,e.chargeDirX*380*dt,e.chargeDirY*380*dt); if(d<e.r+player.r+6){ damagePlayer(e.dmg,e.x,e.y); e.chargeTime=0; } }
+        else if(e.chargeTimer<=0 && d>180 && d<420){ e.chargeTimer=3.5; e.chargeTime=0.4; e.chargeDirX=dx/d; e.chargeDirY=dy/d; playSound('roar'); }
+        if(e.chargeTime<=0){ if(d>e.r+player.r+10) moveEntity(e,dx/d*e.speed*dt,dy/d*e.speed*dt); else if(e.attackCooldown<=0){ damagePlayer(e.dmg,e.x,e.y); e.attackCooldown=1.0; } }
+      } else {
+        if(d>e.r+player.r+8) moveEntity(e,dx/d*e.speed*dt,dy/d*e.speed*dt);
+        else if(e.attackCooldown<=0){ damagePlayer(e.dmg,e.x,e.y); e.attackCooldown=1.0; }
+      }
+    } else {
+      e.wanderTimer-=dt; if(e.wanderTimer<=0){ e.wanderTimer=rand(1.5,3); e.wanderAngle=Math.random()*Math.PI*2; }
+      moveEntity(e,Math.cos(e.wanderAngle)*e.speed*0.25*dt,Math.sin(e.wanderAngle)*e.speed*0.25*dt);
+    }
+  }
+  for(let i=0;i<enemies.length;i++) for(let j=i+1;j<enemies.length;j++){ const a=enemies[i],b=enemies[j]; if(a.dead||b.dead) continue; const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy); if(d>0&&d<a.r+b.r){ const push=(a.r+b.r-d)/2; a.x-=dx/d*push*0.5; a.y-=dy/d*push*0.5; b.x+=dx/d*push*0.5; b.y+=dy/d*push*0.5; } }
+}
+function updateProjectiles(dt){
+  for(let i=projectiles.length-1;i>=0;i--){ const p=projectiles[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt; if(p.life<=0){ projectiles.splice(i,1); continue; } if(isSolidTile(Math.floor(p.x/TILE),Math.floor(p.y/TILE))){ spawnParticles(p.x,p.y,p.color,4,100,0.3,3); projectiles.splice(i,1); continue; }
+    let remove=false;
+    for(const e of enemies){ if(e.dead) continue; if(Math.hypot(e.x-p.x,e.y-p.y)<e.r+p.r){ damageEnemy(e,p.dmg,Math.atan2(p.vy,p.vx)); if(p.crit) addFloater(e.x,e.y-e.r-18,'CRIT!','#ff9f1c'); if(player.lifesteal>0) player.hp=Math.min(player.maxHp,player.hp+p.dmg*player.lifesteal); if(p.pierce>0) p.pierce--; else remove=true; break; } }
+    if(remove) projectiles.splice(i,1);
+  }
+  for(let i=enemyProjectiles.length-1;i>=0;i--){ const p=enemyProjectiles[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt; if(p.life<=0){ enemyProjectiles.splice(i,1); continue; } if(isSolidTile(Math.floor(p.x/TILE),Math.floor(p.y/TILE))){ enemyProjectiles.splice(i,1); continue; } if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r){ damagePlayer(p.dmg,p.x,p.y); enemyProjectiles.splice(i,1); } }
+}
+function updatePickups(dt){
+  for(let i=gems.length-1;i>=0;i--){ const g=gems[i], dx=player.x-g.x, dy=player.y-g.y, d=Math.hypot(dx,dy)||1; if(d<player.magnetRadius){ g.vx=dx/d*430; g.vy=dy/d*430; } else { g.vx*=Math.exp(-2*dt); g.vy*=Math.exp(-2*dt); } g.x+=g.vx*dt; g.y+=g.vy*dt; if(d<player.r+11){ gainXP(g.value); playSound('pickup'); spawnParticles(g.x,g.y,'#c77dff',4,80,0.3,3); gems.splice(i,1); } }
+  for(let i=pickups.length-1;i>=0;i--){ const p=pickups[i]; if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+16){ if(p.type==='health'){ player.hp=Math.min(player.maxHp,player.hp+p.amount); addFloater(player.x,player.y-26,'+'+p.amount+' HP','#7CFC00'); spawnParticles(p.x,p.y,'#7CFC00',8,110,0.4,3); } else { player.gold+=p.amount; addFloater(player.x,player.y-26,'+'+p.amount+' GOLD','#ffd166'); } playSound('pickup'); pickups.splice(i,1); } }
+}
+function openChest(c){ c.opened=true; playSound('chest'); spawnParticles(c.x,c.y,'#ffd166',22,180,0.6,4); player.gold+=15+randInt(10,25); addFloater(c.x,c.y-32,'TREASURE!','#ffd166'); if(Math.random()<0.6){ const w=randomWeaponUpgrade(); player.weapon=w; addFloater(c.x,c.y-52,'WEAPON: '+w.name,'#ffd166'); } else { player.hp=Math.min(player.maxHp,player.hp+30); addFloater(c.x,c.y-52,'+30 HP & GOLD','#7CFC00'); } }
+function enterPortal(){ playSound('portal'); gameState='transition'; transitionTimer=0.9; pendingFloor=currentFloor+1; }
+function checkInteractions(dt){
+  for(const t of traps){ if(t.cooldown>0)t.cooldown-=dt; if(t.anim>0)t.anim-=dt; if(t.cooldown<=0 && Math.hypot(player.x-t.x,player.y-t.y)<20){ t.cooldown=1.6; t.anim=0.35; playSound('trap'); damagePlayer(10+currentFloor*2,t.x,t.y); } }
+  for(const c of chests) if(!c.opened && Math.hypot(player.x-c.x,player.y-c.y)<38) openChest(c);
+  if(portal && Math.hypot(player.x-portal.x,player.y-portal.y)<34){ const bossAlive=enemies.some(e=>e.isBoss&&!e.dead); if(!bossAlive) enterPortal(); }
+}
+function updateEffects(dt){
+  for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.life-=dt; if(p.life<=0){ particles.splice(i,1); continue; } p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=Math.exp(-2*dt); p.vy*=Math.exp(-2*dt); }
+  for(let i=floaters.length-1;i>=0;i--){ const f=floaters[i]; f.life-=dt; f.y-=34*dt; if(f.life<=0) floaters.splice(i,1); }
+  for(let i=slashes.length-1;i>=0;i--){ slashes[i].life-=dt; if(slashes[i].life<=0) slashes.splice(i,1); }
+}
+
+/* RENDER */
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function drawPlayer(){
+  ctx.fillStyle='rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(player.x,player.y+12,14,5,0,0,Math.PI*2); ctx.fill();
+  const grad=ctx.createRadialGradient(player.x-4,player.y-4,3,player.x,player.y,18); grad.addColorStop(0,'#b8cdd9'); grad.addColorStop(1,'#5d7a8c'); ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#2e3a45'; ctx.lineWidth=2; ctx.stroke();
+  ctx.save(); ctx.translate(player.x,player.y); ctx.rotate(player.aim);
+  if(player.weapon.type==='melee'){ ctx.strokeStyle='#8b5a2b'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(18,0); ctx.stroke(); ctx.strokeStyle=player.weapon.color; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(18,0); ctx.lineTo(34,0); ctx.stroke(); }
+  else { ctx.strokeStyle='#d8c58f'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(24,0); ctx.stroke(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(24,-6); ctx.lineTo(24,6); ctx.stroke(); }
+  ctx.restore();
+  const px=Math.cos(player.aim+Math.PI/2)*5, py=Math.sin(player.aim+Math.PI/2)*5;
+  ctx.fillStyle='#10131a'; ctx.beginPath(); ctx.arc(player.x+Math.cos(player.aim)*6+px,player.y+Math.sin(player.aim)*6+py,2.6,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(player.x+Math.cos(player.aim)*6-px,player.y+Math.sin(player.aim)*6-py,2.6,0,Math.PI*2); ctx.fill();
+}
+function drawEnemy(e){
+  ctx.fillStyle='rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(e.x,e.y+e.r*0.7,e.r,5,0,0,Math.PI*2); ctx.fill();
+  const a=Math.atan2(player.y-e.y,player.x-e.x);
+  if(e.kind==='slime'){ const r=e.r*(1+0.12*Math.sin(time*6+e.phase)); ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(e.x-4,e.y-4,4,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#0b3d12'; ctx.beginPath(); ctx.arc(e.x+Math.cos(a)*4, e.y+Math.sin(a)*4-2,2.5,0,Math.PI*2); ctx.fill(); }
+  else if(e.kind==='goblin'){ ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#6d4c41'; ctx.beginPath(); ctx.moveTo(e.x-10,e.y-6); ctx.lineTo(e.x-18,e.y-14); ctx.lineTo(e.x-6,e.y-2); ctx.fill(); ctx.beginPath(); ctx.moveTo(e.x+10,e.y-6); ctx.lineTo(e.x+18,e.y-14); ctx.lineTo(e.x+6,e.y-2); ctx.fill(); ctx.fillStyle='#ffeaa7'; ctx.beginPath(); ctx.arc(e.x-4,e.y-2,2.5,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+4,e.y-2,2.5,0,Math.PI*2); ctx.fill(); }
+  else if(e.kind==='skeleton'){ ctx.fillStyle='#e8e8e8'; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(e.x-4,e.y-2,3.5,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+4,e.y-2,3.5,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#999'; ctx.beginPath(); ctx.moveTo(e.x-6,e.y+6); ctx.lineTo(e.x+6,e.y+6); ctx.stroke(); }
+  else if(e.kind==='bat'){ const flap=Math.sin(time*10+e.phase)*0.6; ctx.fillStyle='#7e57c2'; ctx.beginPath(); ctx.moveTo(e.x-e.r,e.y); ctx.lineTo(e.x-e.r-14,e.y-10+flap*8); ctx.lineTo(e.x-e.r+4,e.y+4); ctx.fill(); ctx.beginPath(); ctx.moveTo(e.x+e.r,e.y); ctx.lineTo(e.x+e.r+14,e.y-10+flap*8); ctx.lineTo(e.x+e.r-4,e.y+4); ctx.fill(); ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(e.x,e.y,e.r*0.8,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#ff4757'; ctx.beginPath(); ctx.arc(e.x-3,e.y-1,2,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+3,e.y-1,2,0,Math.PI*2); ctx.fill(); }
+  else if(e.kind==='cultist'){ ctx.fillStyle=e.color; ctx.beginPath(); ctx.moveTo(e.x-e.r,e.y-6); ctx.lineTo(e.x+e.r,e.y-6); ctx.lineTo(e.x+e.r+4,e.y+e.r+6); ctx.lineTo(e.x-e.r-4,e.y+e.r+6); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(e.x,e.y-6,e.r*0.8,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#ffeaa7'; ctx.beginPath(); ctx.arc(e.x-3,e.y-6,2,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+3,e.y-6,2,0,Math.PI*2); ctx.fill(); }
+  else if(e.kind==='brute'){ ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#8d4a32'; ctx.beginPath(); ctx.arc(e.x-12,e.y-6,7,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+12,e.y-6,7,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(e.x-5,e.y-3,3,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+5,e.y-3,3,0,Math.PI*2); ctx.fill(); }
+  else if(e.isBoss){ const glow=1+0.08*Math.sin(time*4); ctx.fillStyle='rgba(255,59,48,.18)'; ctx.beginPath(); ctx.arc(e.x,e.y,e.r*2.2*glow,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#c62828'; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.moveTo(e.x-16,e.y-18); ctx.lineTo(e.x-24,e.y-36); ctx.lineTo(e.x-8,e.y-22); ctx.fill(); ctx.beginPath(); ctx.moveTo(e.x+16,e.y-18); ctx.lineTo(e.x+24,e.y-36); ctx.lineTo(e.x+8,e.y-22); ctx.fill(); ctx.fillStyle='#ffeaa7'; ctx.beginPath(); ctx.arc(e.x-8,e.y-4,4,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+8,e.y-4,4,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(e.x-8,e.y-4); ctx.lineTo(e.x+8,e.y-4); ctx.lineTo(e.x,e.y+2); ctx.fill(); }
+  if(e.flash>0){ ctx.fillStyle='rgba(255,255,255,.65)'; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill(); }
+  if(e.hp<e.maxHp){ const w=e.r*2; ctx.fillStyle='#111'; ctx.fillRect(e.x-w/2,e.y-e.r-9,w,5); ctx.fillStyle=e.isBoss?'#ff4757':'#7CFC00'; ctx.fillRect(e.x-w/2,e.y-e.r-9,w*clamp(e.hp/e.maxHp,0,1),5); }
+}
+function render(){
+  if(!player||!grid.length) return; updateCamera();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  let sx=0,sy=0; if(shakeTime>0){ sx=(Math.random()*2-1)*shakeMag*(shakeTime*4); sy=(Math.random()*2-1)*shakeMag*(shakeTime*4); }
+  ctx.save(); ctx.translate(-cam.x+sx,-cam.y+sy);
+  const startTx=Math.max(0,Math.floor(cam.x/TILE)), endTx=Math.min(MAP_W-1,Math.floor((cam.x+canvas.width)/TILE)), startTy=Math.max(0,Math.floor(cam.y/TILE)), endTy=Math.min(MAP_H-1,Math.floor((cam.y+canvas.height)/TILE));
+  for(let ty=startTy;ty<=endTy;ty++) for(let tx=startTx;tx<=endTx;tx++){
+    const t=grid[ty][tx], x=tx*TILE, y=ty*TILE;
+    if(t===0){ const pal=['#2e2a3d','#332f42','#2a2736','#36304a']; ctx.fillStyle=pal[Math.floor(hash2(tx,ty)*4)]; ctx.fillRect(x,y,TILE,TILE); ctx.strokeStyle='rgba(0,0,0,.18)'; ctx.strokeRect(x+.5,y+.5,TILE-1,TILE-1); if(hash2(tx+9,ty+3)>.82){ ctx.strokeStyle='rgba(255,255,255,.08)'; ctx.beginPath(); ctx.moveTo(x+8,y+10); ctx.lineTo(x+20,y+20); ctx.stroke(); } }
+    else if(t===2){ ctx.fillStyle='#8b5a2b'; ctx.fillRect(x,y,TILE,TILE); ctx.fillStyle='#a9743b'; ctx.fillRect(x+3,y+3,TILE-6,TILE-6); ctx.strokeStyle='#5a3a1a'; for(let i=1;i<4;i++){ ctx.beginPath(); ctx.moveTo(x+i*8,y); ctx.lineTo(x+i*8,y+TILE); ctx.stroke(); } ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(x+TILE/2,y+TILE/2,3.5,0,Math.PI*2); ctx.fill(); }
+    else { ctx.fillStyle='#453f5a'; ctx.fillRect(x,y,TILE,TILE); ctx.fillStyle='#6d6586'; ctx.fillRect(x,y,TILE,4); ctx.fillStyle='#26202f'; ctx.fillRect(x,y+TILE-4,TILE,4); ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.strokeRect(x+.5,y+.5,TILE-1,TILE-1); }
+  }
+  for(const t of traps){ ctx.fillStyle='#3a3a44'; ctx.fillRect(t.x-12,t.y-12,24,24); ctx.strokeStyle='#777'; ctx.strokeRect(t.x-12,t.y-12,24,24); if(t.anim>0){ const h=t.anim*90; ctx.fillStyle='#c0c0c0'; for(let i=-1;i<=1;i++){ ctx.beginPath(); ctx.moveTo(t.x+i*8-4,t.y+8); ctx.lineTo(t.x+i*8,t.y+8-h); ctx.lineTo(t.x+i*8+4,t.y+8); ctx.fill(); } } }
+  if(portal){ const locked=enemies.some(e=>e.isBoss&&!e.dead); const col=locked?'255,59,48':'90,220,255'; const pulse=1+0.12*Math.sin(time*4); ctx.fillStyle=`rgba(${col},.25)`; ctx.beginPath(); ctx.ellipse(portal.x,portal.y,32*pulse,22*pulse,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle=`rgba(${col},.9)`; ctx.beginPath(); ctx.ellipse(portal.x,portal.y,18,12,0,0,Math.PI*2); ctx.fill(); ctx.strokeStyle=`rgba(255,255,255,.7)`; ctx.beginPath(); ctx.ellipse(portal.x,portal.y,18,12,time*2,0,Math.PI*2); ctx.stroke(); }
+  for(const c of chests){ ctx.fillStyle='#8b5a2b'; ctx.fillRect(c.x-14,c.y-10,28,20); ctx.fillStyle='#a9743b'; ctx.fillRect(c.x-14,c.y-10,28,8); ctx.fillStyle='#ffd166'; ctx.fillRect(c.x-3,c.y-3,6,6); if(c.opened){ ctx.fillStyle='#a9743b'; ctx.fillRect(c.x-14,c.y-18,28,7); } }
+  for(const p of pickups){ if(p.type==='health'){ ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(p.x,p.y,9+Math.sin(time*5)*1,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#ff4757'; ctx.fillRect(p.x-6,p.y-2,12,4); ctx.fillRect(p.x-2,p.y-6,4,12); } else { ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(p.x,p.y,8,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#b8860b'; ctx.beginPath(); ctx.arc(p.x,p.y,4,0,Math.PI*2); ctx.fill(); } }
+  for(const g of gems){ ctx.save(); ctx.translate(g.x,g.y+Math.sin(time*4+g.x)*2); ctx.rotate(Math.PI/4); ctx.fillStyle='#c77dff'; ctx.fillRect(-6,-6,12,12); ctx.fillStyle='#e9d8ff'; ctx.fillRect(-3,-3,6,6); ctx.restore(); }
+  for(const e of enemies) drawEnemy(e);
+  drawPlayer();
+  for(const s of slashes){ ctx.globalAlpha=s.life/s.maxLife*0.55; ctx.fillStyle=s.color; ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.arc(s.x,s.y,s.range,s.angle-s.arc/2,s.angle+s.arc/2); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1; }
+  for(const p of projectiles){ ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(p.x,p.y,2,0,Math.PI*2); ctx.fill(); }
+  for(const p of enemyProjectiles){ ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(p.x,p.y,2.5,0,Math.PI*2); ctx.fill(); }
+  for(const p of particles){ ctx.globalAlpha=clamp(p.life/p.maxLife,0,1); ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; }
+  for(const f of floaters){ ctx.globalAlpha=clamp(f.life,0,1); ctx.font='bold 14px Trebuchet MS'; ctx.textAlign='center'; ctx.fillStyle='#000'; ctx.fillText(f.text,f.x+1,f.y+1); ctx.fillStyle=f.color; ctx.fillText(f.text,f.x,f.y); ctx.globalAlpha=1; }
+  ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(mouseWorldX,mouseWorldY,8,0,Math.PI*2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(mouseWorldX-12,mouseWorldY); ctx.lineTo(mouseWorldX+12,mouseWorldY); ctx.moveTo(mouseWorldX,mouseWorldY-12); ctx.lineTo(mouseWorldX,mouseWorldY+12); ctx.stroke();
+  ctx.restore();
+  /* HUD */
+  ctx.fillStyle='rgba(10,8,18,.68)'; rr(12,12,286,96,12); ctx.fill(); ctx.strokeStyle='#ffd166'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.fillStyle='#ff4757'; ctx.fillRect(24,26,262,16); const hpg=ctx.createLinearGradient(24,0,286,0); hpg.addColorStop(0,'#ff6b6b'); hpg.addColorStop(1,'#7CFC00'); ctx.fillStyle=hpg; ctx.fillRect(24,26,262*clamp(player.hp/player.maxHp,0,1),16);
+  ctx.fillStyle='#fff'; ctx.font='bold 12px Trebuchet MS'; ctx.textAlign='center'; ctx.fillText(`${Math.ceil(player.hp)} / ${player.maxHp} HP`,155,38);
+  ctx.fillStyle='#3a2a55'; ctx.fillRect(24,48,262,10); ctx.fillStyle='#c77dff'; ctx.fillRect(24,48,262*clamp(player.xp/player.xpNext,0,1),10);
+  ctx.textAlign='left'; ctx.fillStyle='#ffd166'; ctx.font='bold 15px Trebuchet MS'; ctx.fillText(`LV ${player.level}   FLOOR ${currentFloor}${currentFloor%5===0?' ★ BOSS':''}   💀 ${player.kills}   🪙 ${player.gold}`,24,74);
+  ctx.fillStyle='#eee'; ctx.font='bold 15px Trebuchet MS'; ctx.fillText(`${player.weapon.icon} ${player.weapon.name}  •  ${Math.round(player.weapon.dmg*player.damageMult)} DMG`,24,94);
+  ctx.fillStyle='rgba(10,8,18,.6)'; rr(12,canvas.height-38,210,26,8); ctx.fill(); ctx.fillStyle='#eee'; ctx.font='13px Trebuchet MS'; ctx.fillText(player.dashCooldown<=0?'DASH READY [SPACE]':'DASH COOLDOWN...',22,canvas.height-20);
+  const boss=enemies.find(e=>e.isBoss&&!e.dead); if(boss){ ctx.fillStyle='rgba(10,8,18,.7)'; rr(canvas.width/2-210,12,420,44,10); ctx.fill(); ctx.strokeStyle='#ff4757'; ctx.stroke(); ctx.fillStyle='#ff4757'; ctx.fillRect(canvas.width/2-190,34,380*clamp(boss.hp/boss.maxHp,0,1),10); ctx.fillStyle='#fff'; ctx.font='bold 14px Georgia'; ctx.textAlign='center'; ctx.fillText('👑 '+boss.name,canvas.width/2,28); }
+  /* minimap */
+  const mw=168,mh=126,mx=canvas.width-mw-12,my=12; ctx.fillStyle='rgba(10,8,18,.75)'; rr(mx,my,mw,mh,8); ctx.fill(); ctx.strokeStyle='#ffd166'; ctx.stroke();
+  for(const k of exploredTiles){ const [tx,ty]=k.split(',').map(Number); ctx.fillStyle=grid[ty][tx]===2?'#ffd166':'#5a5470'; ctx.fillRect(mx+tx*3,my+ty*3,3,3); }
+  if(portal && exploredTiles.has(portal.tx+','+portal.ty)){ ctx.fillStyle='#5ee2ff'; ctx.beginPath(); ctx.arc(mx+portal.tx*3+1.5,my+portal.ty*3+1.5,3,0,Math.PI*2); ctx.fill(); }
+  ctx.fillStyle='#ff4757'; for(const e of enemies){ const tx=Math.floor(e.x/TILE),ty=Math.floor(e.y/TILE); if(exploredTiles.has(tx+','+ty)){ ctx.fillRect(mx+tx*3,my+ty*3,3,3); } }
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(mx+player.x/TILE*3,my+player.y/TILE*3,3.5,0,Math.PI*2); ctx.fill();
+  ctx.textAlign='left'; ctx.fillStyle='#9a92ad'; ctx.font='12px Trebuchet MS'; ctx.fillText('WASD Move • Click Attack • SPACE Dash',12,canvas.height-48);
+  if(bannerTimer>0){ ctx.globalAlpha=clamp(bannerTimer,0,1); ctx.textAlign='center'; ctx.fillStyle='#ffd166'; ctx.font='900 44px Georgia'; ctx.fillText('FLOOR '+currentFloor,canvas.width/2,canvas.height/2-30); ctx.fillStyle='#c77dff'; ctx.font='bold 18px Trebuchet MS'; ctx.fillText(currentFloor%5===0?'★ BOSS FLOOR — DEFEAT THE WARDEN ★':'Find the portal and descend',canvas.width/2,canvas.height/2+2); ctx.globalAlpha=1; }
+  if(hurtFlash>0){ ctx.fillStyle=`rgba(255,40,40,${hurtFlash*0.7})`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+  if(player.hp<player.maxHp*0.3 && gameState==='playing'){ const g=ctx.createRadialGradient(canvas.width/2,canvas.height/2,200,canvas.width/2,canvas.height/2,520); g.addColorStop(0,'rgba(255,0,0,0)'); g.addColorStop(1,`rgba(255,0,0,${0.35+0.15*Math.sin(time*6)})`); ctx.fillStyle=g; ctx.fillRect(0,0,canvas.width,canvas.height); }
+  if(gameState==='transition'){ ctx.fillStyle='rgba(0,0,0,.88)'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.fillStyle='#ffd166'; ctx.font='900 36px Georgia'; ctx.textAlign='center'; ctx.fillText('DESCENDING...',canvas.width/2,canvas.height/2); }
+}
+
+/* INPUT */
+canvas.addEventListener('mousemove',e=>{ const r=canvas.getBoundingClientRect(); mouse.x=(e.clientX-r.left)*(canvas.width/r.width); mouse.y=(e.clientY-r.top)*(canvas.height/r.height); });
+canvas.addEventListener('mousedown',e=>{ initAudio(); if(e.button===2){ tryDash(); } else mouse.down=true; });
+window.addEventListener('mouseup',()=>mouse.down=false);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase(); keys[k]=true;
+  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) e.preventDefault();
+  if(gameState==='levelup' && ['1','2','3'].includes(k)) chooseUpgrade(parseInt(k)-1);
+  else if(gameState==='dead' && (k==='r'||k==='enter')) startRun();
+  else if(gameState==='title' && k==='enter') startRun();
+  else if(gameState==='playing' && (k===' '||k==='shift') && !e.repeat) tryDash();
+});
+window.addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
+document.getElementById('startBtn').addEventListener('click',startRun);
+document.getElementById('restartBtn').addEventListener('click',startRun);
+
+/* LOOP */
+function loop(ts){ requestAnimationFrame(loop); const dt=Math.min(0.033,(ts-last)/1000||0.016); last=ts; time+=dt;
+  if(gameState==='playing') update(dt);
+  else if(gameState==='transition'){ transitionTimer-=dt; if(transitionTimer<=0){ generateFloor(pendingFloor); gameState='playing'; } }
+  render();
+}
+player=createPlayer(); generateFloor(1); updateBestDisplays(); gameState='title';
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

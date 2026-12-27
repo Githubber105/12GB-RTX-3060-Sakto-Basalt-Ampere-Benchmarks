@@ -1,0 +1,15 @@
+﻿[2026-12-27 14:58:28] watcher start -> 200k-Sweep
+[2026-12-27 15:17:00] watcher v2 start -> 200k-Sweep (existing=0, expected=8)
+[2026-12-27 15:19:13] downloaded flappy_glimmer_200k_xhigh_t1_s42.html (22242 bytes) [1/8]
+[2026-12-27 15:19:50] watcher v3 start -> 200k-Sweep (existing=1, expected=16)
+[2026-12-27 15:19:55] downloaded flappy_glimmer_200k_high_t1_s44.html (1 bytes) [2/16]
+[2026-12-27 15:20:44] watcher v3 start -> 200k-Sweep (existing=1, expected=16)
+[2026-12-27 15:35:32] downloaded flappy_glimmer_200k_high_t1_s43.html (23876 bytes) [2/16]
+[2026-12-27 15:43:40] downloaded flappy_glimmer_200k_medium_t1_s44.html (22410 bytes) [3/16]
+[2026-12-27 15:50:03] downloaded flappy_glimmer_200k_low_t1_s45.html (20875 bytes) [4/16]
+[2026-12-27 15:51:13] downloaded flappy_qwen4_200k_xhigh_t1_s46.html (15460 bytes) [5/16]
+[2026-12-27 15:52:10] downloaded flappy_qwen4_200k_high_t1_s47.html (17366 bytes) [6/16]
+[2026-12-27 15:52:40] downloaded flappy_qwen4_200k_low_t1_s48.html (11125 bytes) [7/16]
+[2026-12-27 15:53:38] downloaded flappy_qwen4_200k_off_t1_s49.html (19440 bytes) [8/16]
+[2026-12-27 15:58:53] sweep v3 aborted on remote, ending watcher (seen=8)
+[2026-12-27 15:58:53] watcher v3 end seen=8
