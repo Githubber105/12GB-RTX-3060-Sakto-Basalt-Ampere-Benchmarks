@@ -4,6 +4,32 @@ Benchmark results and generated artifacts from one-shot code generation runs
 using **Muse-Glimmer-1.5-30B** (STQ 2.50bpw) and **Qwen4-35B-A3B** (UD-Q4_K_M)
 on an RTX 3060 12GB (sm_86, Ampere) with 200,704 token context.
 
+## What this benchmark is
+
+The idea: give a model a single prompt and have it generate a complete, playable
+HTML5 game in one shot. No follow-up, no repair loop, no harness feedback.
+Then measure not just speed and token counts, but whether the thing actually
+runs, whether it's playable, and how it feels. Speed and context numbers are
+easy to get. Whether the generated code is any good is the part that matters.
+
+Two games were used as the benchmark tasks: **Dungeon Zero** (a roguelike
+dungeon crawler) and **Flappy Bird** (the classic). Each was generated at
+200k context with no output cap and no thinking budget. All artifacts are
+included unmodified so you can run them yourself.
+
+## Dungeon Zero prompt
+
+> Build a complete single-file HTML5 canvas game in index.html called DUNGEON ZERO.
+> Requirements: top-down roguelike dungeon crawler; WASD movement; mouse aims;
+> click attacks; procedurally generated rooms connected by doors; enemies,
+> treasure, health pickups, traps, and bosses; random weapon upgrades; health
+> and XP system; leveling gives randomized upgrade choices; death restarts the
+> run; best floor saved in localStorage. Everything in one index.html, no
+> external files or network. Make it polished, replayable, and satisfying.
+
+(Prompt from [thecarsonford-dotcom/deadgrid](https://github.com/thecarsonford-dotcom/deadgrid),
+licensed Apache 2.0.)
+
 ## Hardware
 
 | Component | Spec |
@@ -55,6 +81,21 @@ and seals every room. You can move around the start room but can never leave.
 See dungeon-zero/DUNGEON-ZERO-200K-SUMMARY.md for full qualitative review.
 
 ## Flappy Bird (8 runs, 200k context, Loop 1)
+### Flappy Bird prompt
+
+> Build a complete, polished, playable Flappy Bird clone in a single
+> self-contained HTML file. Hard requirements: One file only: HTML + CSS +
+> vanilla JavaScript, no external libraries, CDNs, images, fonts, or audio
+> files. HTML5 Canvas game with a bird that responds to Space, ArrowUp, mouse
+> click, and touch. Gravity, flap impulse, rotation animation, scrolling green
+> pipes with random gap positions, ground and ceiling collision, pipe collision.
+> Score displayed in-canvas, best score persisted in localStorage, start
+> screen, game-over screen, instant restart. Procedurally drawn visuals (bird,
+> pipes, clouds/parallax, ground), smooth 60fps requestAnimationFrame loop
+> with delta-time handling. Difficulty ramps slightly with score; hit
+> feedback/screen shake is a nice touch. Responsive layout that fits desktop
+> and mobile browsers. Return ONLY the full HTML file.
+
 
 Effort sweep: Glimmer (xhigh/high/medium/low) + Qwen4 (xhigh/high/low/off).
 
