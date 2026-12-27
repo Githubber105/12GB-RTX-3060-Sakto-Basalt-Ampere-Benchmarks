@@ -85,12 +85,12 @@ But the dungeon has zero doors. linkCells writes connectivity flags onto map
 cells, but the room objects never copy them, so buildGeometry reads all-false
 and seals every room. You can move around the start room but can never leave.
 
-| Run | Grade | Key issue |
+| Run | Grade | Elapsed | Key issue |
 |---|---|---|
-| Glimmer xhigh L1 (s42) | B | Weapon upgrade can downgrade; boss instant aggro |
-| Glimmer xhigh L2 (s44) | A- | Pierce multi-hit bug; trap-on-spawn edge case |
-| Qwen4 xhigh L1 (s43) | D | Renders but sealed start room (doors=0) |
-| Qwen4 xhigh L2 (s45) | F | Black screen (renderMenu undefined, missing tile arrays) |
+| Glimmer xhigh L1 (s42) | B | 2279.7s (38.0 min) | Weapon upgrade can downgrade; boss instant aggro |
+| Glimmer xhigh L2 (s44) | A- | 1889.1s (31.5 min) | Pierce multi-hit bug; trap-on-spawn edge case |
+| Qwen4 xhigh L1 (s43) | D | 339.5s (5.7 min) | Renders but sealed start room (doors=0) |
+| Qwen4 xhigh L2 (s45) | F | 723.2s (12.1 min) | Black screen (renderMenu undefined, missing tile arrays) |
 
 See dungeon-zero/DUNGEON-ZERO-200K-SUMMARY.md for full qualitative review.
 
@@ -147,11 +147,14 @@ review including headless runtime check results.
 
 ## Speeds
 
-| Model | Decode (tok/s) | Context | Spec |
+| Model | Decode (tok/s) | Elapsed (per run) | Context | Spec |
 |---|---|---|---|
-| Glimmer 1.5 30B STQ 2.50bpw | 19.3-19.7 | 200k | 0 |
-| Qwen4-35B-A3B UD-Q4_K_M | 97.0-128.0 | 200k | DFlash2 spec 8 |
+| Glimmer 1.5 30B STQ 2.50bpw | 19.3-19.7 | ~31-38 min | 200k | 0 |
+| Qwen4-35B-A3B UD-Q4_K_M | 97.0-128.0 | ~5.7-12.1 min | 200k | DFlash2 spec 8 |
 
+
+Total wall clock: Dungeon Zero 87 min 24s (5244s), Flappy Bird 54 min 53s (3293s).
+All runs finished with finish_reason=stop, no truncation, no cap reached.
 ## Inference engine
 
 Custom basalt fork with sm_86 STQ prompt fix:
