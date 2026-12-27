@@ -86,7 +86,7 @@ cells, but the room objects never copy them, so buildGeometry reads all-false
 and seals every room. You can move around the start room but can never leave.
 
 | Run | Grade | Elapsed | Key issue |
-|---|---|---|
+|---|---|---|---|
 | Glimmer xhigh L1 (s42) | B | 2279.7s (38.0 min) | Weapon upgrade can downgrade; boss instant aggro |
 | Glimmer xhigh L2 (s44) | A- | 1889.1s (31.5 min) | Pierce multi-hit bug; trap-on-spawn edge case |
 | Qwen4 xhigh L1 (s43) | D | 339.5s (5.7 min) | Renders but sealed start room (doors=0) |
