@@ -1,4 +1,4 @@
-# 12GB RTX 3060 Sakto Basalt-Ampere Benchmarks
+﻿# 12GB RTX 3060 Sakto Basalt-Ampere Benchmarks
 
 Benchmark results and generated artifacts from one-shot code generation runs
 using **Muse-Glimmer-1.5-30B** (STQ 2.50bpw) and **Qwen4-35B-A3B** (UD-Q4_K_M)
@@ -17,7 +17,7 @@ on an RTX 3060 12GB (sm_86, Ampere) with 200,704 token context.
 
 ## Dungeon Zero (roguelike one-shot, 200k context, no output limit)
 
-4 runs: Glimmer xhigh (2 seeds) vs Qwen4 max (2 seeds). All single-file
+4 runs: Glimmer xhigh (2 seeds) vs Qwen4 xhigh (2 seeds). All single-file
 HTML5 canvas roguelikes generated in one shot.
 
 ### Glimmer xhigh L1 (Grade: B)
@@ -28,21 +28,21 @@ Runs clean. 9 rooms, 14 enemies, player moves, hp 100. Weapons, 11 upgrades,
 boss every 5th floor, synthesized SFX. Held back by weapon downgrade bug and
 boss instant aggro.
 
-### Qwen4 max L1 (Grade: D)
+### Qwen4 xhigh L1 (Grade: D)
 
-![Dungeon Zero - Qwen4 max L1](images/dz_qwen4_l1.png)
+![Dungeon Zero - Qwen4 xhigh L1](images/dz_qwen4_l1.png)
 
-Black screen. enderMenu does not exist (only drawMenu does). G.map
-is missing its tile arrays. Door lock predicate seals you in the start room.
-Looks impressive in source (radial lighting, boss variants, 1,383 JS lines)
-but never draws a frame.
+Renders fine and looks impressive (radial lighting, boss variants, 1,383 JS lines).
+But the dungeon has zero doors. linkCells writes connectivity flags onto map
+cells, but the room objects never copy them, so buildGeometry reads all-false
+and seals every room. You can move around the start room but can never leave.
 
 | Run | Grade | Key issue |
 |---|---|---|
 | Glimmer xhigh L1 (s42) | B | Weapon upgrade can downgrade; boss instant aggro |
 | Glimmer xhigh L2 (s44) | A- | Pierce multi-hit bug; trap-on-spawn edge case |
-| Qwen4 max L1 (s43) | D | Sealed start room (doors=0) |
-| Qwen4 max L2 (s45) | F | Black screen (renderMenu undefined) |
+| Qwen4 xhigh L1 (s43) | D | Renders but sealed start room (doors=0) |
+| Qwen4 xhigh L2 (s45) | F | Black screen (renderMenu undefined, missing tile arrays) |
 
 See dungeon-zero/DUNGEON-ZERO-200K-SUMMARY.md for full qualitative review.
 
@@ -93,6 +93,27 @@ review including headless runtime check results.
 
 Custom basalt fork with sm_86 STQ prompt fix:
 https://github.com/Githubber105/basalt-3060X2
+
+
+## Note on the grades
+
+This benchmark was mostly about **speed and context handling** under a **0-shot**
+one-prompt setup. Every artifact was generated from a single prompt with no
+follow-up, no repair loop, and no harness feedback. Most of the bugs found
+(including the showstoppers) would likely be fixed with one additional prompt,
+a self-repair loop, or a better generation harness. The grades reflect raw
+one-shot output quality, not what these models are capable of with iteration.
+
+
+## Prompt credits
+
+The Dungeon Zero prompt is from
+[thecarsonford-dotcom/deadgrid](https://github.com/thecarsonford-dotcom/deadgrid)
+(docs/20-single-file-html5-game-prompts.md, prompt #8 "DUNGEON ZERO"),
+licensed under Apache 2.0. Used as-is for benchmarking.
+
+The Flappy Bird prompt is a standard one-shot game prompt used across the
+local LLM benchmarking community.
 
 ## License
 
