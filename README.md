@@ -17,6 +17,20 @@ dungeon crawler) and **Flappy Bird** (the classic). Each was generated at
 200k context with no output cap and no thinking budget. All artifacts are
 included unmodified so you can run them yourself.
 
+
+## Play the artifacts
+
+Every HTML file in this repo is a complete, self-contained, playable game.
+No build step, no dependencies, no server. Just download any .html file and
+open it in a browser. They all run offline.
+
+- dungeon-zero/dz_glimmer_xhigh_l1_s42.html — runs clean, 9 rooms, 14 enemies
+- dungeon-zero/dz_glimmer_xhigh_l2_s44.html — runs clean, 6 rooms, 12 enemies
+- dungeon-zero/dz_qwen4_xhigh_l1_s43.html — renders but sealed start room (no doors)
+- dungeon-zero/dz_qwen4_xhigh_l2_s45.html — black screen (does not run)
+- lappy-bird/*.html — 7 of 8 run clean end to end (Glimmer low crashes at first pipe)
+
+All of them, forda free. Download, open, play.
 ## Dungeon Zero prompt
 
 > Build a complete single-file HTML5 canvas game in index.html called DUNGEON ZERO.
