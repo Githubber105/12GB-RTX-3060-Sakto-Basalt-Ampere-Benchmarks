@@ -131,16 +131,16 @@ It's so weird to me that thinking off has it be so nice looking. I'm really
 not sure why this is, but maybe its just cause n is 1. Skill issue in terms
 of understanding on my part haha.
 
-| Run | Grade |
-|---|---|
-| Glimmer xhigh (s42) | A- |
-| Glimmer high (s43) | A- |
-| Glimmer medium (s44) | B+ |
-| Glimmer low (s45) | F (crashes at first pipe: capH scope error) |
-| Qwen4 xhigh (s46) | A- |
-| Qwen4 high (s47) | B |
-| Qwen4 low (s48) | B+ |
-| Qwen4 off (s49) | B+ |
+| Run | Grade | Elapsed |
+|---|---|---|
+| Glimmer xhigh (s42) | A- | 1228.0s (20.5 min) |
+| Glimmer high (s43) | A- | 940.3s (15.7 min) |
+| Glimmer medium (s44) | B+ | 489.7s (8.2 min) |
+| Glimmer low (s45) | F (crashes at first pipe: capH scope error) | 378.7s (6.3 min) |
+| Qwen4 xhigh (s46) | A- | 60.5s (1.0 min) |
+| Qwen4 high (s47) | B | 62.1s (1.0 min) |
+| Qwen4 low (s48) | B+ | 34.8s (0.6 min) |
+| Qwen4 off (s49) | B+ | 55.8s (0.9 min) |
 
 See lappy-bird/FLAPPY-BIRD-200K-LOOP1-BENCHMARK.md for full qualitative
 review including headless runtime check results.
@@ -148,7 +148,7 @@ review including headless runtime check results.
 ## Speeds
 
 | Model | Decode (tok/s) | Elapsed (per run) | Context | Spec |
-|---|---|---|---|
+|---|---|---|---|---|
 | Glimmer 1.5 30B STQ 2.50bpw | 19.3-19.7 | ~31-38 min | 200k | 0 |
 | Qwen4-35B-A3B UD-Q4_K_M | 97.0-128.0 | ~5.7-12.1 min | 200k | DFlash2 spec 8 |
 
